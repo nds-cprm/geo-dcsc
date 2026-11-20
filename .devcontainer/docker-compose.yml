@@ -1,0 +1,48 @@
+# Override do Dev Container (VS Code): usado depois do docker-compose.yml e do docker-compose-dev.yml
+# (ver devcontainer.json). Abre o VS Code dentro do serviço django, com o código de ./src montado.
+services:
+  django:
+    restart: "no"
+
+    # O VS Code anexa a este container: o comando padrão (uWSGI) é trocado por um processo que não
+    # termina. O entrypoint do projeto continua rodando antes (update, migrations, fixtures, statics).
+    # Para servir a aplicação: python manage.py runserver 0.0.0.0:8000 (ou o uWSGI) no terminal.
+    command: sleep infinity
+
+    # Sem o uWSGI no ar, o healthcheck padrão falharia e o celery e o geoserver, que dependem do
+    # django saudável, não subiriam.
+    healthcheck:
+      test: "echo \"I'm alive.\""
+
+    volumes:
+      - './src:/usr/src/project'
+
+    ports:
+      # debugpy
+      - "5678:5678"
+
+  celery:
+    restart: "no"
+    volumes:
+      - './src:/usr/src/project'
+
+  geonode:
+    restart: "no"
+
+  # Sem emissão de certificados em desenvolvimento
+  letsencrypt:
+    deploy:
+      replicas: 0
+
+  # O data dir é populado pela própria imagem do GeoServer no primeiro boot
+  geoserver:
+    restart: "no"
+
+  db:
+    restart: "no"
+
+  redis:
+    restart: "no"
+
+  memcached:
+    restart: "no"
