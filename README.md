@@ -42,7 +42,7 @@ O [docker-compose.yml](docker-compose.yml) define a stack. Todos os serviços le
 
 Os nomes dos containers seguem `<serviço>4${COMPOSE_PROJECT_NAME}`.
 
-A imagem do django é construída pelo [Dockerfile](Dockerfile) da raiz, a partir do `geonode-base`. As imagens de nginx, geoserver, postgis e letsencrypt vêm do submódulo [docker/](docker/) ([nds-cprm/geonode-docker](https://github.com/nds-cprm/geonode-docker), branch `geosdc`). As versões das imagens base ficam no `.env`, nas variáveis `*_BASE_IMAGE_VERSION`, e também servem de tag das imagens geradas.
+A imagem do django é construída pelo [Dockerfile](Dockerfile) da raiz, a partir do `geonode-base`. As imagens de nginx, geoserver, postgis e letsencrypt vêm do submódulo [docker/](docker/) ([nds-cprm/geonode-docker](https://github.com/nds-cprm/geonode-docker), branch `unifica-opengeosgb`, compartilhado com o opengeosgb do SGB; vai virar o branch `opengeosgb`). As versões das imagens base ficam no `.env`, nas variáveis `*_BASE_IMAGE_VERSION`, e também servem de tag das imagens geradas.
 
 Overrides por ambiente, usados junto com o compose base:
 
@@ -264,7 +264,7 @@ flake8 src/      # configuração em .flake8 (max-line-length 200)
   - `static/`: CSS, imagens e traduções;
   - `fixtures/`: um novo `.json` nessa pasta é carregado no primeiro boot ou com `FORCE_REINIT=true`.
 - **Atualização do GeoNode:** acompanhe as tags `5.0.x` do [geonode-project](https://github.com/GeoNode/geonode-project) e porte as diferenças manualmente (`git diff <tag_atual> <tag_nova>` no upstream).
-- **Submódulo `docker/`:** para trazer as novidades do branch `geosdc`, rode `git submodule update --remote docker` e commite o novo ponteiro.
+- **Submódulo `docker/`:** para trazer as novidades do branch `unifica-opengeosgb`, rode `git submodule update --remote docker` e commite o novo ponteiro.
 - Comentários, commits e documentação do projeto são em português.
 
 ## Execução sem root e com filesystem somente leitura
