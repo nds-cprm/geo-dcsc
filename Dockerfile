@@ -1,4 +1,4 @@
-FROM --platform=amd64 geonode/geonode-base:latest-ubuntu-24.04
+FROM docker.io/ndscprm/geonode-base:ubuntu-24.04-pg17
 RUN mkdir -p /usr/src/project
 
 RUN apt-get update -y && apt-get install curl wget unzip gnupg2 locales -y
