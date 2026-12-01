@@ -22,21 +22,28 @@ RUN yes w | pip install --src /usr/src -r requirements.txt
 # pin, o que é esperado. Revisar/remover quando o GeoNode atualizar o pin.
 RUN pip install --no-cache-dir "Pillow==13.0.0"
 
-# Cliente PostgreSQL 17 (pg_dump/psql do backup do GeoNode): o pg_dump precisa ser da mesma
-# versão do servidor (PostgreSQL 17 no dev) ou mais novo; também atende servidores mais antigos.
-# O pg_wrapper (postgresql-client-common) usa a versão mais nova instalada.
+# Cliente PostgreSQL (pg_dump/psql do backup do GeoNode): o pg_dump precisa ser da mesma versão do
+# servidor (PostgreSQL 17 no dev) ou mais novo; também atende servidores mais antigos. A versão vem
+# do build arg POSTGRESQL_CLIENT_VERSION. O pg_wrapper (postgresql-client-common) usa a versão mais
+# nova instalada.
 # A imagem base bloqueia o repositório PGDG (/etc/apt/preferences.d/pgdg, Pin-Priority -1)
-# exceto o client-15: libera aqui o client-17, a libpq5 (o client-17 exige libpq5 >= 17; a
-# libpq.so.5 é compatível com a 16 do Ubuntu, usada pelo psycopg2/GDAL) e a libpq-dev (sem ela
-# o apt remove libpq-dev/libgdal-dev em vez de atualizá-las). O autoremove fica sem -y de
-# propósito: se algo inesperado for removido, o build falha em vez de apagar bibliotecas.
+# exceto o client-15: libera aqui o client da versão escolhida e dá prioridade 900 (acima dos 500
+# do Ubuntu) à libpq5 e à libpq-dev do PGDG, que são instaladas explicitamente: o client exige
+# libpq5 >= a sua versão e, sem isso, o apt pode manter a libpq do Ubuntu (16) e falhar ao trocar
+# a versão do client. A libpq.so.5 do PGDG é compatível com a 16 do Ubuntu, usada pelo
+# psycopg2/GDAL; a libpq-dev acompanha a libpq5 (sem ela o apt remove libpq-dev/libgdal-dev em vez
+# de atualizá-las). O autoremove fica sem -y de propósito: se algo inesperado for removido, o
+# build falha em vez de apagar bibliotecas.
 # Base 24.04 (Python 3.12): a 26.04 (Python 3.14) não instala o GeoNode 5.0.3 (lxml==5.2.1 e
 # pylibmc==1.6.3 fixados sem wheel para 3.14).
 # Fica após o pip install para não invalidar o cache das dependências.
-RUN printf 'Package: postgresql-client-17 libpq5 libpq-dev\nPin: release o=apt.postgresql.org\nPin-Priority: 500\n' \
-        > /etc/apt/preferences.d/pgdg-client-17 &&\
+ARG POSTGRESQL_CLIENT_VERSION=17
+RUN printf 'Package: postgresql-client-%s\nPin: release o=apt.postgresql.org\nPin-Priority: 500\n\nPackage: libpq5 libpq-dev\nPin: release o=apt.postgresql.org\nPin-Priority: 900\n' \
+        "${POSTGRESQL_CLIENT_VERSION}" > /etc/apt/preferences.d/pgdg-client &&\
     apt-get update -y &&\
-    apt-get install -y --no-install-recommends postgresql-client-17 &&\
+    apt-get install -y --no-install-recommends \
+        "postgresql-client-${POSTGRESQL_CLIENT_VERSION}" libpq5 libpq-dev &&\
+    test "$(dpkg-query -W -f='${Version}' libpq5 | cut -d. -f1)" -ge "${POSTGRESQL_CLIENT_VERSION}" &&\
     apt-get autoremove --purge &&\
     apt-get clean &&\
     rm -rf /var/lib/apt/lists/*

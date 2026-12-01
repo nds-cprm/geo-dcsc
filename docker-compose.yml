@@ -34,6 +34,9 @@ services:
     build:
       context: ./
       dockerfile: Dockerfile
+      args:
+        # Versão do postgresql-client do PGDG (pg_dump/psql do backup); >= a do servidor
+        - POSTGRESQL_CLIENT_VERSION=${POSTGRESQL_CLIENT_VERSION:-17}
     container_name: django4${COMPOSE_PROJECT_NAME}
     healthcheck:
       test: "curl -m 10 --fail --silent --write-out 'HTTP CODE : %{http_code}\n' --output /dev/null http://django:8000/"
