@@ -28,12 +28,21 @@ x-common-django:
 
 services:
 
+  # Só a imagem do django/celery é construída aqui (Dockerfile da raiz). As de nginx, geoserver, postgis
+  # e letsencrypt vêm prontas do nds-cprm/geonode-docker (branch unifica-opengeosgb), publicadas no GHCR
+  # como ghcr.io/nds-cprm/opengeosgb-<imagem>:<versão do software>; as versões ficam no .env
+  # (*_BASE_IMAGE_VERSION) e precisam ser tags já publicadas. Atualizar: ./geosdc pull --ignore-buildable
+
   # Our custom django application. It includes Geonode.
   django:
     << : *default-common-django
     build:
       context: ./
       dockerfile: Dockerfile
+      args:
+        # Versão do postgresql-client (pg_dump/psql do backup), >= a do servidor: escolhe a tag da
+        # imagem base (geonode-base:ubuntu-24.04-pg<versão>; publicadas: 15 e 17)
+        - POSTGRESQL_CLIENT_VERSION=${POSTGRESQL_CLIENT_VERSION:-17}
     container_name: django4${COMPOSE_PROJECT_NAME}
     healthcheck:
       test: "curl -m 10 --fail --silent --write-out 'HTTP CODE : %{http_code}\n' --output /dev/null http://django:8000/"
@@ -50,6 +59,9 @@ services:
   celery:
     << : *default-common-django
     container_name: celery4${COMPOSE_PROJECT_NAME}
+    # Mesma imagem do django, construída localmente (não existe em registry): sem isto, o
+    # "./geosdc pull --ignore-buildable" tentaria baixá-la e falharia
+    pull_policy: never
     depends_on:
       django:
         condition: service_healthy
@@ -60,12 +72,7 @@ services:
 
   # Nginx is serving django static and media files and proxies to django and geonode
   geonode:
-    image: ${COMPOSE_PROJECT_NAME}/nginx:${NGINX_BASE_IMAGE_VERSION}
-    build:
-      context: ./docker/docker/nginx
-      dockerfile: Dockerfile
-      args:
-        - NGINX_VERSION=${NGINX_BASE_IMAGE_VERSION}
+    image: ghcr.io/nds-cprm/opengeosgb-nginx:${NGINX_BASE_IMAGE_VERSION}
     container_name: nginx4${COMPOSE_PROJECT_NAME}
     env_file:
       - .env
@@ -78,17 +85,25 @@ services:
     ports:
       - "${HTTP_PORT}:8080"
       - "${HTTPS_PORT}:8443"
-    # Sem volume no /etc/nginx: o entrypoint regera a configuração a cada boot a partir dos templates
-    # da imagem, então um rebuild + up -d basta para aplicar mudanças nos templates.
+    # Filesystem somente leitura, como django/celery/geoserver: o entrypoint gera a configuração a cada
+    # boot, a partir dos templates da imagem, em /tmp/nginx (tmpfs, com pid e temporários do nginx), e o
+    # /etc/nginx/nginx.conf da imagem é um link para lá. Um pull da versão nova + up -d basta para
+    # aplicar mudanças nos templates.
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
     volumes:
       - nginx-certificates:/geonode-certificates
+      # Temporários das respostas do backend (proxy_temp, até NGINX_PROXY_MAX_TEMP_FILE_SIZE por
+      # download, 2 GB por padrão): em disco, e não no tmpfs, para não ocupar memória
+      - nginx-cache:/var/cache/nginx
       # Somente leitura: o nginx só serve os estáticos e a mídia gravados pelo GeoNode
       - statics:/mnt/volumes/statics:ro
     restart: unless-stopped
 
   # memcached service
   memcached:
-    image: memcached:alpine
+    image: docker.io/library/memcached:alpine
     container_name: memcached4${COMPOSE_PROJECT_NAME}
     command: memcached ${MEMCACHED_OPTIONS}
     restart: unless-stopped
@@ -101,10 +116,7 @@ services:
 
   # Gets and installs letsencrypt certificates
   letsencrypt:
-    image: ${COMPOSE_PROJECT_NAME}/letsencrypt:${LETSENCRYPT_BASE_IMAGE_VERSION}
-    build:
-      context: ./docker/docker/letsencrypt
-      dockerfile: Dockerfile
+    image: ghcr.io/nds-cprm/opengeosgb-letsencrypt:${LETSENCRYPT_BASE_IMAGE_VERSION}
     container_name: letsencrypt4${COMPOSE_PROJECT_NAME}
     env_file:
       - .env
@@ -118,12 +130,7 @@ services:
 
   # Geoserver backend
   geoserver:
-    image: ${COMPOSE_PROJECT_NAME}/geoserver:${GEOSERVER_BASE_IMAGE_VERSION}
-    build:
-      context: ./docker/docker/geoserver
-      dockerfile: Dockerfile
-      args:
-        - GEOSERVER_VERSION=${GEOSERVER_BASE_IMAGE_VERSION}
+    image: ghcr.io/nds-cprm/opengeosgb-geoserver:${GEOSERVER_BASE_IMAGE_VERSION}
     container_name: geoserver4${COMPOSE_PROJECT_NAME}
     healthcheck:
       test: "wget --quiet --spider http://127.0.0.1:8080/geoserver || exit 1"
@@ -163,13 +170,7 @@ services:
 
   # PostGIS database.
   db:
-    image: ${COMPOSE_PROJECT_NAME}/postgis:${POSTGRES_BASE_IMAGE_VERSION}-${POSTGIS_BASE_IMAGE_VERSION}
-    build:
-      context: ./docker/docker/postgis
-      dockerfile: Dockerfile
-      args:
-        - POSTGRES_VERSION=${POSTGRES_BASE_IMAGE_VERSION}
-        - POSTGIS_VERSION=${POSTGIS_BASE_IMAGE_VERSION}
+    image: ghcr.io/nds-cprm/opengeosgb-postgis:${POSTGRES_BASE_IMAGE_VERSION}-${POSTGIS_BASE_IMAGE_VERSION}
     command: postgres -c "max_connections=${POSTGRESQL_MAX_CONNECTIONS}"
     container_name: db4${COMPOSE_PROJECT_NAME}
     env_file:
@@ -186,7 +187,7 @@ services:
 
   # Vanilla Redis service. This is needed by celery
   redis:
-    image: redis:7-alpine
+    image: docker.io/library/redis:7-alpine
     container_name: redis4${COMPOSE_PROJECT_NAME}
     volumes:
       - redisdata:/data
@@ -197,6 +198,8 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME}-statics
   nginx-certificates:
     name: ${COMPOSE_PROJECT_NAME}-nginxcerts
+  nginx-cache:
+    name: ${COMPOSE_PROJECT_NAME}-nginxcache
   geoserver-data-dir:
     name: ${COMPOSE_PROJECT_NAME}-gsdatadir
   dbdata:

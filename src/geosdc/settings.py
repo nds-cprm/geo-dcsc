@@ -148,6 +148,9 @@ if importlib.util.find_spec("geonode_flatpages_editor.tasks"):
 
 # Project Fixtures
 PROJECT_FIXTURES = glob.glob(os.path.join(LOCAL_ROOT, "fixtures", "*.json"))
+# Arquivos citados pelos campos de imagem das fixtures (ex.: logotipo e slides do tema em geosdc-theme.json),
+# com os caminhos relativos ao MEDIA_ROOT; a task fixtures os copia para o MEDIA_ROOT antes do loaddata
+PROJECT_FIXTURES_MEDIA = os.path.join(LOCAL_ROOT, "fixtures", "media")
 
 # Tesauros do projeto (RDF/SKOS), carregados na inicialização com "thesaurus load --action update"
 # (task fixtures do tasks.py); o identificador de cada um vem do nome do arquivo

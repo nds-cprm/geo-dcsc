@@ -1,0 +1,45 @@
+// Formato: https://containers.dev/implementors/json_reference/
+// O container do django roda sem root (user 1001:0) e com filesystem somente leitura, como nos outros
+// ambientes: o VS Code Server fica no HOME (/tmp, tmpfs) e o código em ./src (bind mount, gravável).
+{
+	"name": "geosdc (django)",
+
+	// Mesma combinação do ./geosdc com DOCKER_ENV=dev, mais o override do Dev Container.
+	// Os serviços leem o .env da raiz do projeto.
+	"dockerComposeFile": [
+		"../docker-compose.yml",
+		"../docker-compose-dev.yml",
+		"docker-compose.yml"
+	],
+
+	"service": "django",
+
+	"workspaceFolder": "/usr/src/project/",
+
+	// Para a stack ao fechar o VS Code; para mantê-la de pé, troque por "none".
+	"shutdownAction": "stopCompose",
+
+	"customizations": {
+		"vscode": {
+			"settings": {
+				"terminal.integrated.profiles.linux": {
+					"bash": {
+						"path": "/bin/bash",
+						"args": ["-l"]
+					}
+				},
+				"terminal.integrated.defaultProfile.linux": "bash",
+				"python.defaultInterpreterPath": "/usr/src/venv/bin/python"
+			},
+			"extensions": [
+				"ms-python.python",
+				"ms-python.debugpy",
+				"ms-python.flake8",
+				"batisteo.vscode-django",
+				"mrorz.language-gettext"
+			]
+		}
+	},
+
+	"forwardPorts": [8000, 8080, 5432, 5678]
+}

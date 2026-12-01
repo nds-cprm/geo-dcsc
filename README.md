@@ -42,7 +42,16 @@ O [docker-compose.yml](docker-compose.yml) define a stack. Todos os serviços le
 
 Os nomes dos containers seguem `<serviço>4${COMPOSE_PROJECT_NAME}`.
 
-A imagem do django é construída pelo [Dockerfile](Dockerfile) da raiz, a partir do `geonode-base`. As imagens de nginx, geoserver, postgis e letsencrypt vêm do submódulo [docker/](docker/) ([nds-cprm/geonode-docker](https://github.com/nds-cprm/geonode-docker), branch `geosdc`). As versões das imagens base ficam no `.env`, nas variáveis `*_BASE_IMAGE_VERSION`, e também servem de tag das imagens geradas.
+Só a imagem do django/celery é construída aqui, pelo [Dockerfile](Dockerfile) da raiz, a partir da `docker.io/ndscprm/geonode-base:ubuntu-24.04-pg17` (amd64 e arm64; a versão do cliente PostgreSQL vem da tag e é escolhida pelo build arg `POSTGRESQL_CLIENT_VERSION`). As imagens de nginx, geoserver, postgis e letsencrypt vêm prontas do [nds-cprm/geonode-docker](https://github.com/nds-cprm/geonode-docker) (branch `unifica-opengeosgb`, compartilhado com o opengeosgb do SGB), que as publica no GHCR como `ghcr.io/nds-cprm/opengeosgb-<imagem>`, para amd64 e arm64. A tag é a versão do software embarcado, sem `latest`, e fica no `.env`, nas variáveis `*_BASE_IMAGE_VERSION`:
+
+| Imagem | Variáveis | Exemplo de tag |
+|---|---|---|
+| `opengeosgb-nginx` | `NGINX_BASE_IMAGE_VERSION` | `1.31.10` |
+| `opengeosgb-geoserver` | `GEOSERVER_BASE_IMAGE_VERSION` | `2.28.6` |
+| `opengeosgb-postgis` | `POSTGRES_BASE_IMAGE_VERSION`-`POSTGIS_BASE_IMAGE_VERSION` | `17-3.4` |
+| `opengeosgb-letsencrypt` | `LETSENCRYPT_BASE_IMAGE_VERSION` (versão do certbot) | `5.6.0` |
+
+O valor precisa ser uma tag já publicada (lista em `https://github.com/orgs/nds-cprm/packages`). Mudanças nessas imagens (Dockerfiles, templates do nginx, extensões do GeoServer etc.) são feitas no geonode-docker; aqui basta trocar a versão no `.env` e rodar `./geosdc pull --ignore-buildable` (sem a opção, o compose tenta baixar a imagem do django, que só existe localmente, e falha). Como um push no branch do geonode-docker republica a mesma tag, em homologação e produção o `pull` só deve ser feito numa atualização planejada.
 
 Overrides por ambiente, usados junto com o compose base:
 
@@ -57,18 +66,18 @@ Overrides por ambiente, usados junto com o compose base:
 ### Requisitos
 
 - Docker com o plugin `docker compose`, ou Podman com `podman compose`.
-- Git, para clonar o projeto com o submódulo.
+- Git, para clonar o projeto.
 - Python 3, só para gerar o `.env` com o `create-envfile.py`.
 - Em homologação e produção: um servidor PostgreSQL/PostGIS acessível pelos containers.
 
 ### 1. Clonar o repositório
 
 ```bash
-git clone --recurse-submodules https://github.com/nds-cprm/geo-dcsc.git geosdc
+git clone https://github.com/nds-cprm/geo-dcsc.git geosdc
 cd geosdc
 ```
 
-Se o projeto já foi clonado sem o submódulo, rode `git submodule update --init`.
+Um clone antigo, de quando o `docker/` era submódulo, pode ter sobrado com o diretório `docker/`: ele não é mais usado e pode ser apagado (`rm -rf docker .git/modules/docker`).
 
 ### 2. Criar o arquivo de ambiente
 
@@ -102,12 +111,13 @@ Depois de gerar, revise o arquivo. Ajuste pelo menos:
 
 O `./geosdc` também aceita manter um arquivo por ambiente (`.env.dev`, `.env.hml`, `.env.prod`). Sem `.env` no diretório, ele cria o link `.env -> .env.<amb>` de acordo com o `DOCKER_ENV` do shell. Um `.env` existente nunca é alterado.
 
-### 3. Construir as imagens e subir a stack
+### 3. Baixar e construir as imagens e subir a stack
 
 O script [geosdc](geosdc) é um atalho para `docker compose -f docker-compose.yml -f docker-compose-<amb>.yml`. Ele escolhe o override pelo `DOCKER_ENV` e usa o Docker quando o daemon responde. Se o daemon não responde, usa o Podman. Para forçar o engine, defina `CONTAINER_ENGINE=docker` ou `CONTAINER_ENGINE=podman`.
 
 ```bash
-./geosdc build
+./geosdc pull --ignore-buildable   # imagens prontas (GHCR e Docker Hub); a do django é local
+./geosdc build     # imagem do django/celery
 ./geosdc up -d
 ./geosdc logs -f django
 ```
@@ -129,12 +139,12 @@ As fixtures e o administrador só são carregados enquanto não existir o arquiv
 
 ```bash
 git pull
-git submodule update --init      # atualiza o submódulo para o ponteiro commitado
-./geosdc build
+./geosdc pull --ignore-buildable   # imagens prontas (nginx, geoserver, postgis, letsencrypt...) nas versões do .env
+./geosdc build     # imagem do django/celery
 ./geosdc up -d
 ```
 
-As migrações rodam automaticamente na subida do django. Mudanças no `requirements.txt` exigem rebuild da imagem.
+As migrações rodam automaticamente na subida do django. Mudanças no `requirements.txt` ou no `Dockerfile` exigem rebuild da imagem do django.
 
 ## Operação do dia a dia
 
@@ -215,7 +225,7 @@ Em homologação e produção o PostgreSQL é externo, e o backup do banco como 
 
 O projeto não tem testes próprios. O script [geosdc-tests](geosdc-tests) executa a suíte automatizada do **GeoNode** contra as imagens do projeto, dividida em grupos como na CI do GeoNode 5.0.x. Ele sobe uma stack descartável e isolada, chamada `<COMPOSE_PROJECT_NAME>test`, sem nginx e sem portas publicadas. A stack de trabalho não é afetada.
 
-Antes, construa as imagens com `./geosdc build`.
+Antes, construa a imagem do django com `./geosdc build`. As de geoserver e postgis são baixadas do GHCR se faltarem.
 
 ```bash
 ./geosdc-tests --help                       # ajuda completa
@@ -264,7 +274,7 @@ flake8 src/      # configuração em .flake8 (max-line-length 200)
   - `static/`: CSS, imagens e traduções;
   - `fixtures/`: um novo `.json` nessa pasta é carregado no primeiro boot ou com `FORCE_REINIT=true`.
 - **Atualização do GeoNode:** acompanhe as tags `5.0.x` do [geonode-project](https://github.com/GeoNode/geonode-project) e porte as diferenças manualmente (`git diff <tag_atual> <tag_nova>` no upstream).
-- **Submódulo `docker/`:** para trazer as novidades do branch `geosdc`, rode `git submodule update --remote docker` e commite o novo ponteiro.
+- **Imagens do geonode-docker:** para trazer uma versão nova de nginx, geoserver, postgis ou letsencrypt, confira a tag publicada no GHCR, troque o `*_BASE_IMAGE_VERSION` no `.env.sample` e nos `.env*` dos ambientes e rode `./geosdc pull --ignore-buildable` e `./geosdc up -d`.
 - Comentários, commits e documentação do projeto são em português.
 
 ## Execução sem root e com filesystem somente leitura
