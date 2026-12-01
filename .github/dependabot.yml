@@ -1,5 +1,5 @@
 # Atualizações automáticas de dependências (Dependabot). Cada PR passa pelos workflows "Imagem Docker"
-# (build e Trivy) e "Lint" antes do merge.
+# (build com smoke test e Trivy) e "Lint" antes do merge.
 #
 # Fora daqui, de propósito:
 #   - docker (Dockerfile): o FROM usa ${GEONODE_BASE_IMAGE}, montado por ARG, que o Dependabot não resolve;
@@ -30,7 +30,7 @@ updates:
         update-types: [minor, patch]
 
   # Pacotes Python de src/: na prática, as versões forçadas de requirements-overrides.txt (hoje o Pillow).
-  # Uma versão nova só entra depois de passar no build e no scan do PR.
+  # Uma versão nova só entra depois de passar no build e no smoke test do PR.
   - package-ecosystem: pip
     directory: /src
     schedule:

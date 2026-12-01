@@ -51,7 +51,7 @@ RUN pip install --no-cache-dir --exists-action w --src /usr/src -r requirements.
 
 # Correções de segurança: versões mais novas que as fixadas pelo GeoNode (ex.: Pillow), em
 # requirements-overrides.txt (onde o Dependabot as acompanha). --no-deps porque o resolvedor do pip
-# recusaria a combinação.
+# recusaria a combinação; o build-smoke-test.sh aceita só essas divergências no pip check.
 COPY src/requirements-overrides.txt /usr/src/project/
 RUN pip install --no-cache-dir --no-deps -r requirements-overrides.txt
 
@@ -68,7 +68,11 @@ COPY --chmod=755 src/celery-cmd /usr/bin/celery-cmd
 COPY --chmod=755 src/ /usr/src/project/
 
 # Bytecode do projeto pré-compilado, porque em runtime o /usr/src/project é somente leitura.
-RUN python -m compileall -q /usr/src/project/geosdc
+# O smoke test da base confere o venv depois dos pacotes do projeto (GDAL, psycopg2, pylibmc, uWSGI,
+# pip check...); o build-smoke-test.sh o roda aceitando só as divergências do pip check que vêm de
+# requirements-overrides.txt. Qualquer outra falha derruba o build.
+RUN python -m compileall -q /usr/src/project/geosdc && \
+    ./build-smoke-test.sh
 
 # HOME no /tmp, exclusivo de cada container (tmpfs no compose): .override_env do entrypoint, fixtures
 # geradas e estado do celery beat. O que é compartilhado entre containers fica em /tmp/geonode (volume).
