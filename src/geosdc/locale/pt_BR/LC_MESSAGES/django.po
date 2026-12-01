@@ -766,10 +766,20 @@ msgstr "Fale conosco"
 msgid "Civil Defense of Santa Catarina"
 msgstr "Defesa Civil de Santa Catarina"
 
-#. texto padrão da faixa de boas-vindas (default do filtro, não extraído pelo makemessages)
-#: geosdc/templates/geonode-mapstore-client/snippets/hero.html
+#. texto da faixa de boas-vindas (jumbotron_welcome_content do tema, fixture geosdc-theme.json),
+#. traduzido pelo hero.html do client com {% trans %}; não extraído pelo makemessages
 msgid "Data and maps from the SC Department of Civil Protection and Defense"
 msgstr "Dados e mapas da Secretaria de Proteção e Defesa Civil de SC"
+
+#. legenda dos slides do tema (jumbotron_slide_content, fixture geosdc-theme.json): o hero.html do
+#. client traduz o HTML que o markdownify gera do markdown da legenda; o msgid tem de ser essa saída
+#. exata, conferir se a tradução some depois de atualizar o GeoNode ou de editar a legenda
+msgid ""
+"<h1>GeoSDC</h1>\n"
+"<p>Data and maps from the SC Department of Civil Protection and Defense</p>"
+msgstr ""
+"<h1>GeoSDC</h1>\n"
+"<p>Dados e mapas da Secretaria de Proteção e Defesa Civil de SC</p>"
 
 #: geosdc/templates/500.html
 #, python-format

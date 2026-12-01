@@ -331,6 +331,65 @@ h1, h2, h3,
 }
 
 /*
+ * Slide show da faixa de boas-vindas (tema da fixture geosdc-theme.json). O hero.html do client põe o
+ * título do tema acima das fotos e não mostra o subtítulo; por isso título e subtítulo vão na legenda
+ * de cada slide (markdown "# título" + parágrafo) e o título de fora some quando houver legenda.
+ * Sem legenda (hide_jumbotron_slide_content), o título de fora volta.
+ */
+.msgapi .gn-hero .gn-carousel:has(.carousel-caption) .carousel-header {
+    display: none;
+}
+/* no modo slide, só as fotos: sem o fundo verde da faixa (--ms-jumbotron-bg) nem a margem do .jumbotron */
+.msgapi .gn-hero:has(.gn-carousel) {
+    background-color: transparent;
+}
+.msgapi .gn-hero .gn-carousel {
+    margin-bottom: 0;
+}
+/* véu escuro sobre a foto, para o texto branco manter o contraste em qualquer imagem */
+.msgapi .gn-hero .gn-carousel .carousel-inner > .item::after {
+    background: rgba(0, 0, 0, 0.45);
+    content: "";
+    inset: 0;
+    position: absolute;
+}
+/* legenda centralizada na vertical, como o texto da faixa sem slides (o Bootstrap a cola no rodapé) */
+.msgapi .gn-hero .gn-carousel .carousel-caption {
+    bottom: auto;
+    left: 1rem;
+    margin: 0 auto;
+    max-width: 716px;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+/* mesma escala do título e do subtítulo da faixa sem slides (blocos acima) */
+.msgapi .gn-hero .gn-carousel .carousel-caption h1 {
+    color: inherit;
+    font-size: 3.5rem;
+    font-weight: 800;
+    line-height: 4.5rem;
+    margin: 0 0 1rem;
+}
+.msgapi .gn-hero .gn-carousel .carousel-caption p {
+    font-family: var(--geosdc-font-text);
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 1.75rem;
+    margin: 0;
+}
+@media (max-width: 767px) {
+    .msgapi .gn-hero .gn-carousel .carousel-caption h1 {
+        font-size: 2.5rem;
+        line-height: 3rem;
+    }
+    .msgapi .gn-hero .gn-carousel .carousel-caption p {
+        font-size: 1rem;
+        line-height: 1.5rem;
+    }
+}
+
+/*
  * Hierarquia de títulos h1 a h6 com a escala tipográfica do manual (p. 42), só nas áreas de conteúdo:
  * páginas renderizadas pelo Django (body.gn-legacy: login, conta, perfil, flatpages, erro 500) e
  * seções das páginas de recursos do client (.gn-resource-page-catalog-section, onde o client usa

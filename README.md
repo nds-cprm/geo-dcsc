@@ -49,7 +49,7 @@ Só a imagem do django/celery é construída aqui, pelo [Dockerfile](Dockerfile)
 | `opengeosgb-nginx` | `NGINX_BASE_IMAGE_VERSION` | `1.31.10` |
 | `opengeosgb-geoserver` | `GEOSERVER_BASE_IMAGE_VERSION` | `2.28.6` |
 | `opengeosgb-postgis` | `POSTGRES_BASE_IMAGE_VERSION`-`POSTGIS_BASE_IMAGE_VERSION` | `17-3.4` |
-| `opengeosgb-letsencrypt` | `LETSENCRYPT_BASE_IMAGE_VERSION` (versão do certbot) | `2.6.0` |
+| `opengeosgb-letsencrypt` | `LETSENCRYPT_BASE_IMAGE_VERSION` (versão do certbot) | `5.6.0` |
 
 O valor precisa ser uma tag já publicada (lista em `https://github.com/orgs/nds-cprm/packages`). Mudanças nessas imagens (Dockerfiles, templates do nginx, extensões do GeoServer etc.) são feitas no geonode-docker; aqui basta trocar a versão no `.env` e rodar `./geosdc pull --ignore-buildable` (sem a opção, o compose tenta baixar a imagem do django, que só existe localmente, e falha). Como um push no branch do geonode-docker republica a mesma tag, em homologação e produção o `pull` só deve ser feito numa atualização planejada.
 

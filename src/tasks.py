@@ -23,6 +23,7 @@ import ast
 import json
 import time
 import docker
+import shutil
 import socket
 import ipaddress
 import logging
@@ -361,6 +362,18 @@ def fixtures(ctx):
     from django.conf import settings
 
     project_fixtures = getattr(settings, "PROJECT_FIXTURES", [])
+
+    # Imagens citadas pelas fixtures (ex.: tema do GeoNode Themes): a fixture só grava o caminho, relativo
+    # ao MEDIA_ROOT, então o arquivo precisa estar lá. copyfile (e não copytree/copy2), para os arquivos e
+    # diretórios nascerem com a umask 0002 do entrypoint, com escrita para o grupo 0
+    fixtures_media = getattr(settings, "PROJECT_FIXTURES_MEDIA", "")
+    if fixtures_media and os.path.isdir(fixtures_media):
+        for root, _dirs, files in os.walk(fixtures_media):
+            target_dir = os.path.join(settings.MEDIA_ROOT, os.path.relpath(root, fixtures_media))
+            os.makedirs(target_dir, exist_ok=True)
+            for name in (f for f in files if not f.startswith(".")):
+                print(f"Copying fixture media: {os.path.relpath(os.path.join(target_dir, name), settings.MEDIA_ROOT)}")
+                shutil.copyfile(os.path.join(root, name), os.path.join(target_dir, name))
 
     for fixture in project_fixtures:
         if fixture:
