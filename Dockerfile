@@ -5,16 +5,38 @@
 # Base 24.04: a 26.04 (Python 3.14) não instala o GeoNode 5.0.3 (lxml==5.2.1 e pylibmc==1.6.3 fixados
 # sem wheel para 3.14).
 ARG POSTGRESQL_CLIENT_VERSION=17
-FROM docker.io/ndscprm/geonode-base:ubuntu-24.04-pg${POSTGRESQL_CLIENT_VERSION}
+ARG GEONODE_BASE_IMAGE=docker.io/ndscprm/geonode-base:ubuntu-24.04-pg${POSTGRESQL_CLIENT_VERSION}
+FROM ${GEONODE_BASE_IMAGE}
+
+# https://specs.opencontainers.org/image-spec/annotations/
+# Todas as chaves são declaradas aqui para não herdar os valores da imagem base (que descrevem a base,
+# não o projeto). VERSION, REVISION e CREATED vêm do build (o workflow docker-image.yml os preenche), por
+# exemplo:
+#   --build-arg VERSION=$(git describe --tags --always) --build-arg REVISION=$(git rev-parse HEAD) \
+#   --build-arg CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+ARG GEONODE_BASE_IMAGE
+ARG VERSION=dev
+ARG REVISION=unknown
+ARG CREATED=unknown
+LABEL org.opencontainers.image.title="GeoSDC" \
+      org.opencontainers.image.description="Instância GeoNode da Defesa Civil de Santa Catarina" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}" \
+      org.opencontainers.image.authors="NDS CPRM" \
+      org.opencontainers.image.vendor="Defesa Civil de Santa Catarina" \
+      org.opencontainers.image.url="https://github.com/nds-cprm/geo-dcsc" \
+      org.opencontainers.image.source="https://github.com/nds-cprm/geo-dcsc" \
+      org.opencontainers.image.documentation="https://github.com/nds-cprm/geo-dcsc#readme" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later" \
+      org.opencontainers.image.base.name="${GEONODE_BASE_IMAGE}"
+
 RUN mkdir -p /usr/src/project
 
-# curl, wget, unzip e gnupg2 já vêm na base; falta o locales (C.UTF-8 abaixo)
-RUN apt-get update -y && apt-get install -y --no-install-recommends locales && rm -rf /var/lib/apt/lists/*
-
-RUN sed -i -e 's/# C.UTF-8 UTF-8/C.UTF-8 UTF-8/' /etc/locale.gen && \
-    locale-gen
-ENV LC_ALL=C.UTF-8
-ENV LANG=C.UTF-8
+# A base já traz curl, wget, unzip e gnupg2, e o venv com pip/setuptools/wheel atualizados e o invoke.
+# Ela não define locale; o C.UTF-8 já vem na glibc do Ubuntu 24.04, sem "locales"/"locale-gen".
+ENV LC_ALL=C.UTF-8 \
+    LANG=C.UTF-8
 
 WORKDIR /usr/src/project
 
@@ -22,13 +44,16 @@ WORKDIR /usr/src/project
 # COPY src/ abaixo, sem invalidar o cache das dependências a cada mudança nos scripts.
 COPY src/requirements.txt /usr/src/project/
 
-RUN python -m pip install -U pip setuptools wheel
-RUN yes w | pip install --src /usr/src -r requirements.txt
+# --no-cache-dir: a base não define PIP_NO_CACHE_DIR, e o cache dos downloads ficaria na camada.
+# --exists-action w responde "wipe" se o pip perguntar o que fazer com um diretório que já existe (antes
+# era "yes w |", um pipe que o hadolint recusa sem pipefail, e com pipefail o SIGPIPE do yes falharia)
+RUN pip install --no-cache-dir --exists-action w --src /usr/src -r requirements.txt
 
-# Segurança: o GeoNode 5.0.3.post1 fixa Pillow==12.1.1 (~60 CVEs no OSV, incl. heap overflow e RCE
-# via Ghostscript). Substitui pelo Pillow 13 após instalar o GeoNode; o pip avisa do conflito com o
-# pin, o que é esperado. Revisar/remover quando o GeoNode atualizar o pin.
-RUN pip install --no-cache-dir "Pillow==13.0.0"
+# Correções de segurança: versões mais novas que as fixadas pelo GeoNode (ex.: Pillow), em
+# requirements-overrides.txt (onde o Dependabot as acompanha). --no-deps porque o resolvedor do pip
+# recusaria a combinação.
+COPY src/requirements-overrides.txt /usr/src/project/
+RUN pip install --no-cache-dir --no-deps -r requirements-overrides.txt
 
 # --chmod no COPY: permissão definida na própria camada, sem um RUN chmod que duplicaria os arquivos.
 COPY --chmod=755 src/wait-for-databases.sh /usr/bin/wait-for-databases
