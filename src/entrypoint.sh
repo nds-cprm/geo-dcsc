@@ -19,11 +19,11 @@ INVOKE_LOG_STDOUT=${INVOKE_LOG_STDOUT:-FALSE}
 invoke () {
     if [ "$INVOKE_LOG_STDOUT" = 'true' ] || [ "$INVOKE_LOG_STDOUT" = 'True' ]
     then
-        /usr/local/bin/invoke $@
+        /usr/local/bin/invoke "$@"
     else
-        /usr/local/bin/invoke $@ > /var/log/invoke.log 2>&1
+        /usr/local/bin/invoke "$@" > /var/log/invoke.log 2>&1
     fi
-    echo "$@ tasks done"
+    echo "$* tasks done"
 }
 
 # Removido: "service cron restart" exige root, e o cron da imagem só tem os jobs do e2scrub (sem uso em
@@ -53,7 +53,8 @@ echo GEOSERVER_PUBLIC_LOCATION=$GEOSERVER_PUBLIC_LOCATION
 
 # invoke waitfordbs
 
-cmd="$@"
+# String de propósito: o "exec $cmd" no fim a separa em palavras, como antes
+cmd="$*"
 
 if [ "${IS_CELERY}" = "true" ]  || [ "${IS_CELERY}" = "True" ]
 then
