@@ -85,10 +85,18 @@ services:
     ports:
       - "${HTTP_PORT}:8080"
       - "${HTTPS_PORT}:8443"
-    # Sem volume no /etc/nginx: o entrypoint regera a configuração a cada boot a partir dos templates
-    # da imagem, então um pull da versão nova + up -d basta para aplicar mudanças nos templates.
+    # Filesystem somente leitura, como django/celery/geoserver: o entrypoint gera a configuração a cada
+    # boot, a partir dos templates da imagem, em /tmp/nginx (tmpfs, com pid e temporários do nginx), e o
+    # /etc/nginx/nginx.conf da imagem é um link para lá. Um pull da versão nova + up -d basta para
+    # aplicar mudanças nos templates.
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
     volumes:
       - nginx-certificates:/geonode-certificates
+      # Temporários das respostas do backend (proxy_temp, até NGINX_PROXY_MAX_TEMP_FILE_SIZE por
+      # download, 2 GB por padrão): em disco, e não no tmpfs, para não ocupar memória
+      - nginx-cache:/var/cache/nginx
       # Somente leitura: o nginx só serve os estáticos e a mídia gravados pelo GeoNode
       - statics:/mnt/volumes/statics:ro
     restart: unless-stopped
@@ -190,6 +198,8 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME}-statics
   nginx-certificates:
     name: ${COMPOSE_PROJECT_NAME}-nginxcerts
+  nginx-cache:
+    name: ${COMPOSE_PROJECT_NAME}-nginxcache
   geoserver-data-dir:
     name: ${COMPOSE_PROJECT_NAME}-gsdatadir
   dbdata:
