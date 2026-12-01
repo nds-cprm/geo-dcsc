@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Mesma versão do Python da imagem (Ubuntu 24.04)
+      # Mesma versão do Python da imagem (Ubuntu 24.04 da base, no GEONODE_BASE_IMAGE do Dockerfile)
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'

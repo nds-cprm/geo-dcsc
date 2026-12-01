@@ -1,11 +1,17 @@
-# Base: geonode-base do NDS/CPRM, multiarquitetura (amd64 e arm64), já com o Python 3.12 do Ubuntu 24.04,
-# o virtualenv em /usr/src/venv e o postgresql-client do PGDG (pg_dump/psql do backup do GeoNode), cuja
-# versão é a da tag (-pg<versão>). O pg_dump precisa ser da mesma versão do servidor (PostgreSQL 17) ou
-# mais nova; o build arg POSTGRESQL_CLIENT_VERSION escolhe a tag (publicadas para 24.04: 15 e 17).
-# Base 24.04: a 26.04 (Python 3.14) não instala o GeoNode 5.0.3 (lxml==5.2.1 e pylibmc==1.6.3 fixados
-# sem wheel para 3.14).
-ARG POSTGRESQL_CLIENT_VERSION=17
-ARG GEONODE_BASE_IMAGE=docker.io/ndscprm/geonode-base:ubuntu-24.04-pg${POSTGRESQL_CLIENT_VERSION}
+# Base: geonode-base do NDS/CPRM, multiarquitetura (amd64 e arm64), com o Python do Ubuntu, o virtualenv
+# em /usr/src/venv e o postgresql-client do PGDG (pg_dump/psql do backup do GeoNode). A tag escolhe as
+# duas versões: ubuntu-<24.04|26.04>-pg<versão>, publicadas do PostgreSQL 15 em diante para os dois
+# Ubuntus. Cada uma tem a variante -devel (compiladores e pacotes -dev, para depuração) e tags datadas
+# (ex.: ubuntu-24.04-pg17-20261201), fixas, para builds reproduzíveis; a sem data acompanha a mais nova.
+# Este padrão é o usado pelo GitHub Actions. O docker-compose.yml passa a mesma base com a versão do
+# postgresql-client tirada do POSTGRES_BASE_IMAGE_VERSION do .env (cliente e banco do stack na mesma
+# versão): ao trocar o Ubuntu aqui, troque lá também. Para testar outra base sem mudar os arquivos:
+#   ./geosdc build --build-arg GEONODE_BASE_IMAGE=<imagem> django
+#   - o pg_dump precisa ser da mesma versão do servidor (PostgreSQL 17) ou mais nova;
+#   - a 26.04 (Python 3.14) não instala o GeoNode 5.0.3 (lxml==5.2.1 e pylibmc==1.6.3 fixados sem wheel
+#     para 3.14);
+#   - ao trocar a versão do Ubuntu, acompanhe o python-version do .github/workflows/lint.yml.
+ARG GEONODE_BASE_IMAGE=docker.io/ndscprm/geonode-base:ubuntu-24.04-pg17
 FROM ${GEONODE_BASE_IMAGE}
 
 # https://specs.opencontainers.org/image-spec/annotations/

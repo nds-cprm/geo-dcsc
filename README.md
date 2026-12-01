@@ -42,7 +42,7 @@ O [docker-compose.yml](docker-compose.yml) define a stack. Todos os serviços le
 
 Os nomes dos containers seguem `<serviço>4${COMPOSE_PROJECT_NAME}`.
 
-Só a imagem do django/celery é construída aqui, pelo [Dockerfile](Dockerfile) da raiz, a partir da `docker.io/ndscprm/geonode-base:ubuntu-24.04-pg17` (amd64 e arm64; a versão do cliente PostgreSQL vem da tag e é escolhida pelo build arg `POSTGRESQL_CLIENT_VERSION`). As imagens de nginx, geoserver, postgis e letsencrypt vêm prontas do [nds-cprm/geonode-docker](https://github.com/nds-cprm/geonode-docker) (branch `unifica-opengeosgb`, compartilhado com o opengeosgb do SGB), que as publica no GHCR como `ghcr.io/nds-cprm/opengeosgb-<imagem>`, para amd64 e arm64. A tag é a versão do software embarcado, sem `latest`, e fica no `.env`, nas variáveis `*_BASE_IMAGE_VERSION`:
+Só a imagem do django/celery é construída aqui, pelo [Dockerfile](Dockerfile) da raiz, com o nome `ghcr.io/nds-cprm/geosdc-geonode:${GEOSDC_VERSION}`, o mesmo da publicada no GHCR pelo GitHub Actions ([docker-image.yml](.github/workflows/docker-image.yml): `devel` para o `main`, `X.Y.Z` para as tags `vX.Y.Z`). Com `GEOSDC_VERSION=local`, o padrão, é a construída por `./geosdc build`; nos ambientes, use uma versão publicada e baixe-a com `./geosdc pull django` (sem construir o django, que sobrescreveria a tag localmente). A imagem parte da `docker.io/ndscprm/geonode-base:ubuntu-24.04-pg17` (amd64 e arm64), definida pelo ARG `GEONODE_BASE_IMAGE`: a tag traz a versão do Ubuntu e a do cliente PostgreSQL. O padrão do Dockerfile (pg17) é o do GitHub Actions; no build local, o compose usa a versão do `POSTGRES_BASE_IMAGE_VERSION` do `.env`, para o cliente (`pg_dump`/`psql` do backup) e o banco ficarem na mesma versão (para testar outra base: `./geosdc build --build-arg GEONODE_BASE_IMAGE=<imagem> django`). As imagens de nginx, geoserver, postgis e letsencrypt vêm prontas do [nds-cprm/geonode-docker](https://github.com/nds-cprm/geonode-docker) (branch `unifica-opengeosgb`, compartilhado com o opengeosgb do SGB), que as publica no GHCR como `ghcr.io/nds-cprm/opengeosgb-<imagem>`, para amd64 e arm64. A tag é a versão do software embarcado, sem `latest`, e fica no `.env`, nas variáveis `*_BASE_IMAGE_VERSION`:
 
 | Imagem | Variáveis | Exemplo de tag |
 |---|---|---|
@@ -51,7 +51,7 @@ Só a imagem do django/celery é construída aqui, pelo [Dockerfile](Dockerfile)
 | `opengeosgb-postgis` | `POSTGRES_BASE_IMAGE_VERSION`-`POSTGIS_BASE_IMAGE_VERSION` | `17-3.4` |
 | `opengeosgb-letsencrypt` | `LETSENCRYPT_BASE_IMAGE_VERSION` (versão do certbot) | `5.6.0` |
 
-O valor precisa ser uma tag já publicada (lista em `https://github.com/orgs/nds-cprm/packages`). Mudanças nessas imagens (Dockerfiles, templates do nginx, extensões do GeoServer etc.) são feitas no geonode-docker; aqui basta trocar a versão no `.env` e rodar `./geosdc pull --ignore-buildable` (sem a opção, o compose tenta baixar a imagem do django, que só existe localmente, e falha). Como um push no branch do geonode-docker republica a mesma tag, em homologação e produção o `pull` só deve ser feito numa atualização planejada.
+O valor precisa ser uma tag já publicada (lista em `https://github.com/orgs/nds-cprm/packages`). Mudanças nessas imagens (Dockerfiles, templates do nginx, extensões do GeoServer etc.) são feitas no geonode-docker; aqui basta trocar a versão no `.env` e rodar `./geosdc pull --ignore-buildable` (sem a opção, o compose tenta baixar a imagem do django, que com `GEOSDC_VERSION=local` só existe localmente, e falha). Como um push no branch do geonode-docker republica a mesma tag, em homologação e produção o `pull` só deve ser feito numa atualização planejada.
 
 Overrides por ambiente, usados junto com o compose base:
 
@@ -117,6 +117,7 @@ O script [geosdc](geosdc) é um atalho para `docker compose -f docker-compose.ym
 
 ```bash
 ./geosdc pull --ignore-buildable   # imagens prontas (GHCR e Docker Hub); a do django é local
+# (com GEOSDC_VERSION publicada no .env: ./geosdc pull django, no lugar do build)
 ./geosdc build     # imagem do django/celery
 ./geosdc up -d
 ./geosdc logs -f django

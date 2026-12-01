@@ -3,7 +3,7 @@
 #
 # Fora daqui, de propósito:
 #   - docker (Dockerfile): o FROM usa ${GEONODE_BASE_IMAGE}, montado por ARG, que o Dependabot não resolve;
-#     e a tag da base (ubuntu-24.04-pg17) não é uma versão. Atualize a base à mão.
+#     e a tag da base (ubuntu-24.04-pg17) não é uma versão. Atualize a base à mão, no padrão desse ARG.
 #   - docker-compose: as imagens com versão vêm de variáveis do .env (NGINX_BASE_IMAGE_VERSION etc.), e as
 #     fixas (memcached, redis) são do compose base do template.
 #   - GeoNode e django-geonode-mapstore-client (src/requirements.txt): a atualização segue o template

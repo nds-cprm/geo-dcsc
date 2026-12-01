@@ -12,7 +12,8 @@
 #
 # Cada arquitetura é construída em runner nativo (amd64 e arm64, sem QEMU) e publicada só por digest. O
 # job "merge" junta os digests num manifesto multiarquitetura e aplica as tags.
-# Só a variante pg17 da base é publicada (POSTGRESQL_CLIENT_VERSION=17, a versão do PostgreSQL do projeto).
+# A imagem base (Ubuntu e postgresql-client) é o padrão do ARG GEONODE_BASE_IMAGE do Dockerfile (pg17).
+# O build local pelo compose usa a versão do POSTGRES_BASE_IMAGE_VERSION do .env.
 # A versão da imagem (X.Y.Z) é a do src/pyproject.toml, conferida contra a tag git.
 #
 # O job "scan" procura vulnerabilidades com o Trivy na imagem amd64, em todos os eventos (inclusive PRs).
@@ -41,7 +42,6 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/nds-cprm/geosdc-geonode
-  POSTGRESQL_CLIENT_VERSION: '17'
   # Versão fixa do Trivy (a mesma do opengeosgb): em 19/03/2026 houve uma release maliciosa (v0.69.4) e as tags do trivy-action
   # foram sequestradas (GHSA do aquasecurity/trivy "Trivy ecosystem supply chain temporarily compromised").
   # Por isso nem a action nem o Trivy usam "latest": atualize os dois à mão, conferindo as releases.
@@ -165,7 +165,6 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: |
-            POSTGRESQL_CLIENT_VERSION=${{ env.POSTGRESQL_CLIENT_VERSION }}
             VERSION=${{ needs.prepare.outputs.version }}
             REVISION=${{ github.sha }}
             CREATED=${{ needs.prepare.outputs.created }}
@@ -214,7 +213,6 @@ jobs:
           load: true
           tags: geosdc:scan
           build-args: |
-            POSTGRESQL_CLIENT_VERSION=${{ env.POSTGRESQL_CLIENT_VERSION }}
             VERSION=${{ needs.prepare.outputs.version }}
             REVISION=${{ github.sha }}
             CREATED=${{ needs.prepare.outputs.created }}

@@ -1,7 +1,11 @@
 # Common Django template for GeoNode and Celery services below
 x-common-django:
   &default-common-django
-  image: ${COMPOSE_PROJECT_NAME}/geonode:${GEONODE_BASE_IMAGE_VERSION}
+  # Imagem do django e do celery, com o nome da publicada no GHCR pelo .github/workflows/docker-image.yml.
+  # Com GEOSDC_VERSION=local (padrão), é a construída por "./geosdc build". Com uma versão publicada
+  # (ex.: 1.0.0, ou devel para o main), baixe-a com "./geosdc pull django" e não construa o django, que
+  # sobrescreveria a tag localmente.
+  image: ghcr.io/nds-cprm/geosdc-geonode:${GEOSDC_VERSION:-local}
   restart: unless-stopped
   env_file:
     - .env
@@ -40,9 +44,13 @@ services:
       context: ./
       dockerfile: Dockerfile
       args:
-        # Versão do postgresql-client (pg_dump/psql do backup), >= a do servidor: escolhe a tag da
-        # imagem base (geonode-base:ubuntu-24.04-pg<versão>; publicadas: 15 e 17)
-        - POSTGRESQL_CLIENT_VERSION=${POSTGRESQL_CLIENT_VERSION:-17}
+        # Base com o postgresql-client (pg_dump/psql do backup) na mesma versão major do PostgreSQL do
+        # stack (a do serviço db, ou a do servidor externo em hml/prod); publicadas do PostgreSQL 15 em
+        # diante. A versão do Ubuntu acompanha o padrão do ARG GEONODE_BASE_IMAGE do Dockerfile, que é o
+        # usado pelo GitHub Actions (pg17).
+        - GEONODE_BASE_IMAGE=docker.io/ndscprm/geonode-base:ubuntu-24.04-pg${POSTGRES_BASE_IMAGE_VERSION:-17}
+        # Label org.opencontainers.image.version do build local (no GitHub Actions vem da tag git)
+        - VERSION=${GEOSDC_VERSION:-local}
     container_name: django4${COMPOSE_PROJECT_NAME}
     healthcheck:
       test: "curl -m 10 --fail --silent --write-out 'HTTP CODE : %{http_code}\n' --output /dev/null http://django:8000/"
@@ -59,8 +67,9 @@ services:
   celery:
     << : *default-common-django
     container_name: celery4${COMPOSE_PROJECT_NAME}
-    # Mesma imagem do django, construída localmente (não existe em registry): sem isto, o
-    # "./geosdc pull --ignore-buildable" tentaria baixá-la e falharia
+    # Mesma imagem do django, sem "build" próprio: sem isto, o "./geosdc pull --ignore-buildable" tentaria
+    # baixar a tag "local", que não existe no GHCR, e falharia. Com uma versão publicada, o
+    # "./geosdc pull django" baixa a imagem que os dois usam.
     pull_policy: never
     depends_on:
       django:

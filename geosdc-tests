@@ -254,14 +254,15 @@ for kv in "${test_env_overrides[@]}"; do
 done
 umask 022
 
-# Imagens do ambiente, as mesmas do docker-compose.yml (o compose montaria o nome da imagem do django
-# com o projeto de testes). A do django é construída localmente; as de geoserver e postgis são as
-# prontas do GHCR, publicadas pelo nds-cprm/geonode-docker.
-img_geonode="$base_project/geonode:$(env_get GEONODE_BASE_IMAGE_VERSION)"
+# Imagens do ambiente, as mesmas do docker-compose.yml. A do django é a do GEOSDC_VERSION do .env ("local",
+# construída pelo "./geosdc build", ou uma versão publicada e já baixada); as de geoserver e postgis são
+# as prontas do GHCR, publicadas pelo nds-cprm/geonode-docker.
+geosdc_version="$(env_get GEOSDC_VERSION)"
+img_geonode="ghcr.io/nds-cprm/geosdc-geonode:${geosdc_version:-local}"
 img_geoserver="ghcr.io/nds-cprm/opengeosgb-geoserver:$(env_get GEOSERVER_BASE_IMAGE_VERSION)"
 img_postgis="ghcr.io/nds-cprm/opengeosgb-postgis:$(env_get POSTGRES_BASE_IMAGE_VERSION)-$(env_get POSTGIS_BASE_IMAGE_VERSION)"
 "$engine" image inspect "$img_geonode" >/dev/null 2>&1 \
-    || { echo "Imagem $img_geonode não encontrada: rode './geosdc build' antes" >&2; exit 1; }
+    || { echo "Imagem $img_geonode não encontrada: rode './geosdc build' (ou './geosdc pull django', para uma versão publicada) antes" >&2; exit 1; }
 for img in "$img_geoserver" "$img_postgis"; do
     if ! "$engine" image inspect "$img" >/dev/null 2>&1; then
         echo ">> Baixando $img" >&2
