@@ -65,7 +65,7 @@ jobs:
       created: ${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
       geonode-version: ${{ steps.geonode.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # As tags são necessárias para decidir o latest
           fetch-depth: 0
@@ -145,7 +145,7 @@ jobs:
             runner: ubuntu-24.04-arm
     steps:
       # O Dockerfile só copia src/
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
@@ -199,7 +199,7 @@ jobs:
       security-events: write
     steps:
       # Para o .trivyignore
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
